@@ -21,10 +21,7 @@ const APP_BUNDLE_ID = isDevelopment
  * The fork's URL schemes, so the launcher bundle never takes over another installed app's links.
  * Keep in sync with FORK_PROTOCOL / FORK_DEVELOPMENT_PROTOCOL in packages/shared/src/forkIdentity.ts.
  */
-export function appProtocolSchemes(development) {
-  return development ? ["t3code-workbenchdev"] : ["t3code-workbench"];
-}
-const APP_PROTOCOL_SCHEMES = appProtocolSchemes(isDevelopment);
+const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3code-workbenchdev"] : ["t3code-workbench"];
 const LAUNCHER_VERSION = 20;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
