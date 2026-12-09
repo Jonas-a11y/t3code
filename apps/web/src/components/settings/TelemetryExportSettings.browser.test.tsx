@@ -112,4 +112,25 @@ describe("TelemetryExportSettings", () => {
     expect(checkOtlpEndpoint).not.toHaveBeenCalled();
     expect(updateSettings).not.toHaveBeenCalled();
   });
+
+  it("explains the OTLP export refusal in the selected language", async () => {
+    setup();
+    state.serverConfig = {
+      environment: { capabilities: { otlpEndpointCheck: true } },
+      managedPolicy: {
+        organization: "Example Corp",
+        lockedSettings: [],
+        limits: { otlpExport: false },
+      },
+    };
+    await using screen = await render(<TelemetryExportSettings />, { locale: "de" });
+
+    await expect
+      .element(
+        screen.getByText("Die Richtlinie von Example Corp erlaubt keinen OTLP-Export.", {
+          exact: false,
+        }),
+      )
+      .toBeInTheDocument();
+  });
 });

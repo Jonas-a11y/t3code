@@ -152,7 +152,8 @@ export type ManagedCapability =
   | "webhookTasks"
   | "browserCookieImport"
   | "previewTunnel"
-  | "worktreeLayoutCommands";
+  | "worktreeLayoutCommands"
+  | "otlpExport";
 
 function managedCapabilityDeniedMessage(
   organization: string,
@@ -178,6 +179,8 @@ function managedCapabilityDeniedMessage(
       return resolve(
         msg`${{ organization }}'s policy does not allow project worktree layout commands.`,
       );
+    case "otlpExport":
+      return resolve(msg`${{ organization }}'s policy does not allow OTLP export.`);
   }
 }
 

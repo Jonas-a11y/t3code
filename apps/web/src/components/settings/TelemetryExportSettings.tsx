@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { OtlpEndpointCheckResult, OtlpSignal, ServerObservability } from "@t3tools/contracts";
-import { managedCapabilityDenial } from "@t3tools/contracts";
+import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { useEffect, useEffectEvent, useState } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -100,6 +100,7 @@ function endpointStatus(
 
 export function TelemetryExportSettings() {
   const gt = useGT();
+  const messages = useMessages();
   const { environment, scope } = useSettingsScope();
   if (scope.kind !== "environment" || !environment) {
     return (
@@ -110,7 +111,11 @@ export function TelemetryExportSettings() {
       </SettingsSection>
     );
   }
-  const denial = managedCapabilityDenial(environment.serverConfig?.managedPolicy, "otlpExport");
+  const denial = managedCapabilityDenial(
+    environment.serverConfig?.managedPolicy,
+    "otlpExport",
+    messages,
+  );
   if (denial !== undefined) {
     return (
       <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">

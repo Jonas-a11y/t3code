@@ -54,6 +54,7 @@
     ["organization"],
     " erlaubt keine Worktree-Layout-Befehle von Projekten."
   ],
+  "e6f30c8cc14ff44d": ["Die Richtlinie von ", ["organization"], " erlaubt keinen OTLP-Export."],
   "5d32a2f2dc3fa825": "Standard verwenden",
   "9166fb07e13f1ba7": "Wenn du zurückkommst",
   "6df173423afc9e8e": "Bevor der Cache abläuft (Beta)",
