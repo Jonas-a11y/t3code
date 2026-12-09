@@ -49,8 +49,10 @@ The policy alone does not guarantee that all model traffic reaches your gateway.
 Run the built candidate's `t3 policy check policy.json` before deployment. Install the policy
 through one of the [machine-wide policy sources](../user/managed-policy.md#where-the-policy-goes),
 then restart T3 and run `t3 policy show`. A configuration profile and a policy file on the same
-machine conflict; deploy exactly one. Missing policy means an unmanaged application, so device
-management must install the policy before allowing the application to run.
+machine conflict; deploy exactly one. A missing policy falls back to the
+[built-in baseline](../user/managed-policy.md#fork-baseline), which does not pin agent binaries,
+their configuration, or permission modes, so device management must still install the policy
+before allowing the application to run.
 
 ## Build a pinned candidate
 
@@ -107,7 +109,7 @@ verify release policy loading.
 | Allowed agent on a synthetic project                                                                              | Model calls use the managed gateway; approvals work; file, shell, and MCP access matches the agent configuration.                      |
 | Disallowed driver, altered binary or environment, broader permission mode, and queued/scheduled work              | The policy refuses the operation.                                                                                                      |
 | Update or nightly installation                                                                                    | Refused; a replacement package comes only from the controlled distribution process.                                                    |
-| Missing, malformed, conflicting, or unsupported policy                                                            | Missing policy is unmanaged; the deployment control must prevent launch. Other policy failures stop startup.                           |
+| Missing, malformed, conflicting, or unsupported policy                                                            | Missing policy applies the built-in baseline; the deployment control must still prevent launch. Other policy failures stop startup.    |
 
 Capture outbound requests from the desktop, server, renderer, and agent subprocesses with the
 organization's network observation tooling. Cover startup, an agent turn, an error, reconnect,

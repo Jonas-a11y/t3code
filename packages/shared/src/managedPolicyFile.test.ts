@@ -10,8 +10,11 @@ import { ChildProcessSpawner } from "effect/process";
 import * as HostProcess from "./HostProcess.ts";
 
 import {
+  FORK_BASELINE_POLICY,
+  FORK_BASELINE_POLICY_SOURCE,
   MACOS_MANAGED_PREFERENCES_PATH,
   managedPolicyPath,
+  readEffectiveManagedPolicy,
   readManagedPolicy,
   type RegistryKey,
   WINDOWS_POLICY_KEY,
@@ -110,6 +113,26 @@ const read = (
     }),
     Effect.provide(machine(files, commands, registry)),
   );
+
+describe("readEffectiveManagedPolicy", () => {
+  it.effect("applies the fork baseline only when the machine has no policy", () =>
+    Effect.gen(function* () {
+      const effective = (files: Readonly<Record<string, string>>) =>
+        readEffectiveManagedPolicy("darwin").pipe(Effect.provide(machine(files, {}, {})));
+
+      assert.deepStrictEqual(yield* effective({}), {
+        source: FORK_BASELINE_POLICY_SOURCE,
+        document: FORK_BASELINE_POLICY,
+      });
+      // An administrator's policy replaces the baseline instead of merging with it.
+      const installed = yield* effective({ [managedPolicyPath("darwin")]: policy });
+      assert.deepStrictEqual(installed, {
+        source: managedPolicyPath("darwin"),
+        document: JSON.parse(policy),
+      });
+    }),
+  );
+});
 
 describe("readManagedPolicy", () => {
   it.effect("reads a macOS configuration profile, and refuses one beside a policy file", () =>

@@ -42,6 +42,21 @@ sets defaults and locks, and [`limits`](#limits) restricts what T3 Code may do.
 
 Every user on the machine can read the policy, so do not put credentials in it.
 
+## Fork baseline
+
+This fork applies a built-in policy when the machine has none, so a fresh install starts with
+remote access and data sharing off. It permits only the desktop app and browsers on this machine,
+turns off Connect, webhook tasks, preview tunnels, product telemetry, and OTLP export, and allows
+the Codex, Claude, OpenCode, and Pi providers. `t3 policy show` reports it as the
+`built-in fork baseline`. A policy installed by one of the methods below replaces the baseline
+entirely; the two are not merged, so repeat any of these limits your policy should keep.
+
+Like any policy, the baseline also refuses running without authentication, ignores
+`T3CODE_CODEX_LAUNCH_ARGS` from the server's environment, turns off text generators other than the
+allowed providers, and keeps the Windows app off the WSL backend. Before the server binds, it turns
+off Tailscale Serve routes to its port and does not start while Tailscale cannot be checked; open
+Tailscale and finish setting it up, or remove it.
+
 ## Where the policy goes
 
 Use one of these per machine:

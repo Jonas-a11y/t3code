@@ -16,6 +16,10 @@ candidate for organizational review; deployment approval has not been establishe
   and restricts provider binaries and permission modes.
 - The fork adds `limits.otlpExport: false` to stop server and desktop diagnostic exports, browser
   trace forwarding, and endpoint checks regardless of user-configured export targets.
+- Without a machine policy, the server and desktop apply a built-in baseline: only this machine's
+  desktop app and browsers connect; Connect, webhooks, preview tunnels, product telemetry, and
+  OTLP export are off; and only Codex, Claude, OpenCode, and Pi run. An installed policy replaces
+  the baseline.
 - As of November 12, 2026, regression tests, changed-file checks, and an isolated source-server
   collector test pass. A macOS arm64 candidate was built and its package integrity checked.
 - Installed machine-policy enforcement, managed model-gateway routing, and full desktop/agent
@@ -25,9 +29,9 @@ candidate for organizational review; deployment approval has not been establishe
 Use the [managed local distribution guide](./docs/operations/managed-local-distribution.md) and
 its [review checklist](./docs/operations/managed-local-distribution.md#candidate-status-and-review-checklist)
 to prepare a deployment. The [example policy](./docs/operations/examples/managed-local-policy.json)
-requires real managed agent paths and machine-wide provisioning; a missing policy leaves T3
-unmanaged. This profile does not provide an operating-system sandbox or a complete network
-allowlist.
+requires real managed agent paths and machine-wide provisioning; a missing policy falls back to
+the built-in baseline, which does not pin agent binaries or permission modes. This profile does
+not provide an operating-system sandbox or a complete network allowlist.
 
 The installation commands below describe upstream T3 Code and do not install this managed
 candidate or provision its policy.

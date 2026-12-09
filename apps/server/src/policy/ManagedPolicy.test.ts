@@ -10,10 +10,16 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
 } from "@t3tools/contracts";
+import { FORK_NAME } from "@t3tools/shared/forkIdentity";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import {
+  FORK_BASELINE_POLICY,
+  FORK_BASELINE_POLICY_SOURCE,
+} from "@t3tools/shared/managedPolicyFile";
 
 import { BUILT_IN_DRIVERS } from "../provider/builtInDrivers.ts";
 import * as ServerConfig from "../config.ts";
+import * as ManagedLimits from "./managedLimits.ts";
 import * as ManagedPolicy from "./ManagedPolicy.ts";
 import { disallowedDriverReason, providerHostEnvironment } from "./managedProviders.ts";
 import * as ManagedSettings from "./managedSettings.ts";
@@ -93,6 +99,33 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
       assert.equal(ManagedPolicy.deniedBy(policy, "previewTunnel"), "Example Corp");
       assert.equal(ManagedPolicy.deniedBy(policy, "otlpExport"), "Example Corp");
       assert.isUndefined(ManagedPolicy.deniedBy(policy, "telemetry"));
+    }),
+  );
+
+  it.effect("enforces the fork baseline on a machine without a policy", () =>
+    Effect.gen(function* () {
+      const policy = yield* ManagedPolicy.fromDocument(
+        FORK_BASELINE_POLICY_SOURCE,
+        FORK_BASELINE_POLICY,
+      );
+      for (const capability of [
+        "webhookTasks",
+        "telemetry",
+        "otlpExport",
+        "previewTunnel",
+      ] as const) {
+        assert.equal(ManagedPolicy.deniedBy(policy, capability), FORK_NAME);
+      }
+      assert.isFalse(ManagedLimits.allowsConnect(policy));
+      assert.isFalse(ManagedLimits.allowsRemoteClients(policy));
+      assert.isTrue(ManagedLimits.allowsAuthPolicy(policy, "desktop-managed-local"));
+      assert.isTrue(ManagedLimits.allowsAuthPolicy(policy, "loopback-browser"));
+      for (const driver of ["codex", "claudeAgent", "opencode", "pi"]) {
+        assert.isUndefined(disallowedDriverReason(policy.summary, ProviderDriverKind.make(driver)));
+      }
+      for (const driver of ["antigravity", "cursor", "grok", "kiro"]) {
+        assert.isDefined(disallowedDriverReason(policy.summary, ProviderDriverKind.make(driver)));
+      }
     }),
   );
 
