@@ -150,3 +150,11 @@ it
     );
   }
 });
+
+it("registers only the fork's own URL schemes in the launcher bundle", async () => {
+  const { FORK_DEVELOPMENT_PROTOCOL, FORK_PROTOCOL } =
+    await import("../../../packages/shared/src/forkIdentity.ts");
+  const { appProtocolSchemes } = await import("./electron-launcher.mjs");
+  assert.deepEqual(appProtocolSchemes(true), [FORK_DEVELOPMENT_PROTOCOL]);
+  assert.deepEqual(appProtocolSchemes(false), [FORK_PROTOCOL]);
+});

@@ -8858,7 +8858,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               next.delete(threadId);
               return [true, next] as const;
             });
-            if (restore) yield* restoreAdditionalContext(threadId);
+            // Image compaction defers the restore to this turn; Codex 0.171+ already kept the context.
+            if (restore && !compactionKeepsAdditionalContext)
+              yield* restoreAdditionalContext(threadId);
             const mcpSession = yield* mcpSessions.read(turnInput.threadId);
             const models = adapterOptions.models === undefined ? [] : yield* adapterOptions.models;
             const config = yield* client

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { FORK_PROTOCOL } from "./forkIdentity.ts";
 import { buildPairingAppLink, readPairingAppLink, resolveRemotePairingTarget } from "./remote.ts";
 
 describe("remote", () => {
@@ -69,9 +70,12 @@ describe("remote", () => {
   it("round-trips pairing urls through app links on every channel scheme", () => {
     const pairingUrl = "https://vps.example.com/pair#token=ABC123";
     const appLink = buildPairingAppLink(pairingUrl);
-    expect(appLink.startsWith("t3code://pair?")).toBe(true);
+    // The pairing credential rides in this link, so only this fork's desktop app may receive it.
+    expect(appLink.startsWith(`${FORK_PROTOCOL}://pair?`)).toBe(true);
     expect(readPairingAppLink(appLink)).toBe(pairingUrl);
-    expect(readPairingAppLink(appLink.replace("t3code:", "t3code-dev:"))).toBe(pairingUrl);
+    expect(readPairingAppLink(appLink.replace(`${FORK_PROTOCOL}:`, "t3code-dev:"))).toBe(
+      pairingUrl,
+    );
     expect(readPairingAppLink("t3code://pair")).toBeNull();
     expect(readPairingAppLink(appLink.replace("//pair?", "//pair/other?"))).toBeNull();
     expect(

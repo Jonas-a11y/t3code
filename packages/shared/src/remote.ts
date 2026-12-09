@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { parseUrl } from "./url.ts";
+import { FORK_PROTOCOL } from "./forkIdentity.ts";
 
 const PAIRING_TOKEN_PARAM = "token";
 const HOSTED_PAIRING_HOST_PARAM = "host";
@@ -189,9 +190,12 @@ export const readHostedPairingRequest = (url: URL): HostedPairingRequest | null 
   };
 };
 
-/** Wraps a pairing URL in the `t3code://pair` link that desktop opens and mobile scans. */
+/**
+ * Wraps a pairing URL in the fork's `pair` link that desktop opens and mobile scans. It carries the
+ * pairing credential, so it uses this fork's scheme and never reaches another installed app.
+ */
 export const buildPairingAppLink = (pairingUrl: string): string =>
-  `t3code://pair?${new URLSearchParams([[PAIRING_APP_LINK_PARAM, pairingUrl]])}`;
+  `${FORK_PROTOCOL}://pair?${new URLSearchParams([[PAIRING_APP_LINK_PARAM, pairingUrl]])}`;
 
 /** Reads the pairing URL from a `t3code://pair` link on any app channel scheme. */
 export const readPairingAppLink = (value: string): string | null => {

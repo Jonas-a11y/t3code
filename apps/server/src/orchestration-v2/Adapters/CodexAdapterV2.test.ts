@@ -13312,6 +13312,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     "stop",
     "stop-fallback",
     "stop-after-compact",
+    "stop-after-compact-kept-context",
     "stop-checking",
     "stop-checking-next-run",
     "stop-resuming-next-run",
@@ -13323,6 +13324,9 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     "steer-race",
   ] as const)("handles automatic image compaction: %s", (outcome) =>
     Effect.gen(function* () {
+      // Codex 0.171+ keeps T3 context through compaction, so resuming must not resend it.
+      const keptContext = outcome === "stop-after-compact-kept-context";
+      const afterCompact = outcome === "stop-after-compact" || keptContext;
       const fs = yield* FileSystem.FileSystem;
       const directory = yield* fs.makeTempDirectoryScoped();
       const reading = yield* Deferred.make<void>();
@@ -13334,8 +13338,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         outcome === "stop-checking-next-run" || outcome === "stop-resuming-next-run";
       const stopSent = yield* Deferred.make<void>();
       const steering = outcome === "steer" || outcome === "steer-race";
-      const stopsCompacting =
-        outcome === "stop" || outcome === "stop-fallback" || outcome === "stop-after-compact";
+      const stopsCompacting = outcome === "stop" || outcome === "stop-fallback" || afterCompact;
       const stopping =
         stopsCompacting ||
         outcome === "stop-checking" ||
@@ -13346,7 +13349,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       let blockRetainedRead = false;
       const outboundStarts: Array<unknown> = [];
       const appContext =
-        outcome === "stop-after-compact" || outcome === "stop-preparing"
+        afterCompact || outcome === "stop-preparing"
           ? [{ key: "slides", text: "Keep annotations." }]
           : undefined;
       const path = `${directory}/rollout.jsonl`;
@@ -13371,7 +13374,22 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         nativeThreadId,
         nativeTurnId,
         prompt: "Inspect slides.",
-      });
+      }).map((entry) =>
+        keptContext && entry.type === "emit_inbound" && entry.label === "initialize"
+          ? {
+              ...entry,
+              frame: {
+                id: 1,
+                result: {
+                  userAgent: "T3 Code/0.171.0",
+                  codexHome: "/tmp/codex-home",
+                  platformFamily: "unix",
+                  platformOs: "macos",
+                },
+              },
+            }
+          : entry,
+      );
       const threadEntry = preamble[4];
       assert.isTrue(threadEntry?.type === "emit_inbound" && Predicate.isObject(threadEntry.frame));
       const threadFrame =
@@ -13509,7 +13527,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           terminal(nativeTurnId, outcome === "overloaded" ? "failed" : "interrupted"),
           ...(stopsCompacting
             ? [
-                ...compact(6, "compact-1", 38).slice(0, outcome === "stop-after-compact" ? -1 : 4),
+                ...compact(6, "compact-1", 38).slice(0, afterCompact ? -1 : 4),
                 ...request(7, "turn/interrupt", {
                   threadId: nativeThreadId,
                   turnId: "compact-1",
@@ -13574,7 +13592,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                 terminal("resume-1", "interrupted"),
               ]
             : []),
-          ...(outcome === "stop-after-compact"
+          ...(afterCompact
             ? [
                 {
                   type: "expect_outbound" as const,
@@ -13585,22 +13603,24 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                   },
                 },
                 { type: "emit_inbound" as const, frame: { id: 8, result: { thread } } },
-                ...request(9, "thread/inject_items", {
-                  threadId: nativeThreadId,
-                  items: [
-                    {
-                      type: "message",
-                      role: "user",
-                      content: [
+                ...(keptContext
+                  ? []
+                  : request(9, "thread/inject_items", {
+                      threadId: nativeThreadId,
+                      items: [
                         {
-                          type: "input_text",
-                          text: "<external_slides>Keep annotations.</external_slides>",
+                          type: "message",
+                          role: "user",
+                          content: [
+                            {
+                              type: "input_text",
+                              text: "<external_slides>Keep annotations.</external_slides>",
+                            },
+                          ],
                         },
                       ],
-                    },
-                  ],
-                }),
-                ...resume(10, "after-stop"),
+                    })),
+                ...resume(keptContext ? 9 : 10, "after-stop"),
                 terminal("after-stop", "completed"),
               ]
             : []),
@@ -13801,7 +13821,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         const providerTurnId = yield* Deferred.await(
           outcome === "stop-resuming-next-run"
             ? resumed
-            : outcome === "stop-after-compact" ||
+            : afterCompact ||
                 outcome === "stop-checking" ||
                 outcome === "stop-checking-next-run" ||
                 outcome === "stop-preparing" ||
@@ -13899,14 +13919,14 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         ),
         outcome === "continued"
           ? ["running", "completed", "running", "completed"]
-          : stopsCompacting && outcome !== "stop-after-compact"
+          : stopsCompacting && !afterCompact
             ? ["running", "interrupted"]
             : outcome === "late-start"
               ? []
               : ["running", "completed"],
       );
       if (outcome === "stop-preparing") assert.lengthOf(outboundStarts, 1);
-      if (outcome === "stop-after-compact" || startsNextRun) {
+      if (afterCompact || startsNextRun) {
         if (startsNextRun) {
           blockRetainedRead = false;
           yield* checkpoint(40);

@@ -17,7 +17,14 @@ const APP_DISPLAY_NAME = isDevelopment ? "T3 Code (Dev)" : "T3 Code (Beta)";
 const APP_BUNDLE_ID = isDevelopment
   ? `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`
   : "com.t3tools.t3code";
-const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3code-dev"] : ["t3code"];
+/**
+ * The fork's URL schemes, so the launcher bundle never takes over another installed app's links.
+ * Keep in sync with FORK_PROTOCOL / FORK_DEVELOPMENT_PROTOCOL in packages/shared/src/forkIdentity.ts.
+ */
+export function appProtocolSchemes(development) {
+  return development ? ["t3code-workbenchdev"] : ["t3code-workbench"];
+}
+const APP_PROTOCOL_SCHEMES = appProtocolSchemes(isDevelopment);
 const LAUNCHER_VERSION = 20;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
