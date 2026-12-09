@@ -84,9 +84,9 @@ identity and these passkey entitlements with the signing owner first; do not ena
 service merely to satisfy the build. The explicit RP domains are signing configuration, not a
 Clerk publishable key or relay tracing configuration. Keep signing and notarization credentials
 in the build system. The signing hook alone does not notarize the app: verify notarization and
-stapling on the final package before distributing it. The build retains T3's application identity
-and policy domain, so install a candidate only on an isolated test machine or replace the managed
-installation deliberately.
+stapling on the final package before distributing it. The build uses the fork's app ID, URL
+schemes, and data paths but retains T3's policy domain, so install a candidate only on an isolated
+test machine or replace the managed installation deliberately.
 
 Record the commit, lockfile hash, build version, toolchain, dependency license notices, package
 hash, signing result, and policy fingerprint together. Retain the MIT license and generated

@@ -54,6 +54,8 @@ jobs:
       - name: Build self-contained macOS app
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          # A "dev" channel build honors T3CODE_DEV_MANAGED_POLICY_PATH, which bypasses every policy.
+          T3CODE_TELEMETRY_CHANNEL: stable
         run: |
           test "$(uname -m)" = arm64
           vp run dist:desktop:artifact --platform mac --target dir --arch arm64 --build-version "$VERSION"
