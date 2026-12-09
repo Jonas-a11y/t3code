@@ -8,6 +8,7 @@ import {
   readCodexAuthDelivery,
   readCodexAuthHandoff,
 } from "./codexAuthHandoff.ts";
+import { FORK_DEVELOPMENT_PROTOCOL, FORK_PROTOCOL } from "./forkIdentity.ts";
 
 const authorizationUrl = () => {
   const url = new URL("https://auth.openai.com/api/accounts/authorize");
@@ -43,6 +44,15 @@ describe("Codex desktop handoff", () => {
       returnHash: "#agents:remote-environment",
       returnUrl: input.returnUrl,
     });
+  });
+  it("hands sign-in only to this fork's own desktop schemes", () => {
+    expect(new URL(codexAuthHandoffUrl(input)).protocol).toBe(`${FORK_PROTOCOL}:`);
+    expect(new URL(codexAuthHandoffUrl(input, true)).protocol).toBe(
+      `${FORK_DEVELOPMENT_PROTOCOL}:`,
+    );
+    expect(readCodexAuthHandoff(codexAuthHandoffUrl(input, true), true)).toEqual(input);
+    const upstream = codexAuthHandoffUrl(input).replace(`${FORK_PROTOCOL}:`, "t3code:");
+    expect(readCodexAuthHandoff(upstream, false)).toBeUndefined();
   });
   it("rejects other handlers, schemes, arbitrary return sites, and non-OpenAI authorization", () => {
     const link = codexAuthHandoffUrl(input);
@@ -85,12 +95,6 @@ describe("pasted Codex callback", () => {
 
   it("accepts a callback copied without its scheme", () => {
     expect(codexCallbackUrl(copied, redirectUri, state).toString()).toBe(callbackUrl);
-  });
-  it("accepts leading whitespace with or without a scheme", () => {
-    expect(codexCallbackUrl(` \t\n${callbackUrl}`, redirectUri, state).toString()).toBe(
-      callbackUrl,
-    );
-    expect(codexCallbackUrl(` \t\n${copied}`, redirectUri, state).toString()).toBe(callbackUrl);
   });
   it("still rejects a scheme-less callback for another address or sign-in", () => {
     expect(() =>

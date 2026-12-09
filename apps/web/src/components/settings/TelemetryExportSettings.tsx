@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { OtlpEndpointCheckResult, OtlpSignal, ServerObservability } from "@t3tools/contracts";
-import { managedCapabilityDenial } from "@t3tools/contracts";
+import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { useEffect, useEffectEvent, useState } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -70,7 +70,7 @@ function endpointStatus(
 ) {
   if (url === "") {
     return {
-      label: resolve(msg("Off", { $context: "export disabled" })),
+      label: resolve(msg({ context: "export disabled" })`Off`),
       dot: "bg-muted-foreground/40",
     };
   }
@@ -82,12 +82,12 @@ function endpointStatus(
   switch (result._tag) {
     case "Accepted":
       return {
-        label: resolve(msg("Connected · {ms} ms", { ms: Math.round(result.latencyMs) })),
+        label: resolve(msg`Connected · ${{ ms: Math.round(result.latencyMs) }} ms`),
         dot: "bg-success",
       };
     case "Rejected":
       return {
-        label: resolve(msg("Rejected · HTTP {status}", { status: result.status })),
+        label: resolve(msg`Rejected · HTTP ${{ status: result.status }}`),
         dot: "bg-destructive",
       };
     case "Unreachable":
@@ -100,22 +100,27 @@ function endpointStatus(
 
 export function TelemetryExportSettings() {
   const gt = useGT();
+  const messages = useMessages();
   const { environment, scope } = useSettingsScope();
   if (scope.kind !== "environment" || !environment) {
     return (
-      <SettingsSection title={gt("OpenTelemetry export")} id="telemetry-export">
+      <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">
         <SettingsScopeNotice target="environment">
-          {gt("Choose one environment to configure its telemetry exports.")}
+          {gt`Choose one environment to configure its telemetry exports.`}
         </SettingsScopeNotice>
       </SettingsSection>
     );
   }
-  const denial = managedCapabilityDenial(environment.serverConfig?.managedPolicy, "otlpExport");
+  const denial = managedCapabilityDenial(
+    environment.serverConfig?.managedPolicy,
+    "otlpExport",
+    messages,
+  );
   if (denial !== undefined) {
     return (
-      <SettingsSection title={gt("OpenTelemetry export")} id="telemetry-export">
+      <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">
         <p className="px-4 py-4 text-xs text-muted-foreground sm:px-5">
-          {gt("{denial} Logs and traces remain stored locally.", { denial })}
+          {gt`${{ denial }} Logs and traces remain stored locally.`}
         </p>
       </SettingsSection>
     );
@@ -185,7 +190,7 @@ function TelemetryExportForm() {
   }, [canCheck]);
 
   return (
-    <SettingsSection title={gt("OpenTelemetry export")} id="telemetry-export">
+    <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">
       <form
         className="grid gap-4 px-4 py-4 sm:px-5"
         onSubmit={async (event) => {
@@ -206,7 +211,7 @@ function TelemetryExportForm() {
           setSaving(false);
           if (result._tag === "Success") {
             setDraft({});
-            setMessage(gt("Saved. Restart the server to apply."));
+            setMessage(gt`Saved. Restart the server to apply.`);
           }
         }}
       >
@@ -219,12 +224,8 @@ function TelemetryExportForm() {
         {!canEdit && (
           <p className="text-xs text-muted-foreground">
             {environment
-              ? gt("This connection lacks permission to change settings on {environment}.", {
-                  environment: environment.label,
-                })
-              : gt(
-                  "This connection lacks permission to change settings on the selected environment.",
-                )}
+              ? gt`This connection lacks permission to change settings on ${{ environment: environment.label }}.`
+              : gt`This connection lacks permission to change settings on the selected environment.`}
           </p>
         )}
         {SIGNALS.map((descriptor) => {
@@ -253,7 +254,7 @@ function TelemetryExportForm() {
                   size="sm"
                   type="url"
                   pattern="[Hh][Tt][Tt][Pp][Ss]?://.*"
-                  title={gt("Enter an HTTP or HTTPS endpoint, or leave empty to disable export.")}
+                  title={gt`Enter an HTTP or HTTPS endpoint, or leave empty to disable export.`}
                   placeholder={`http://localhost:4318/v1/${signal}`}
                   value={values[key]}
                   disabled={saving || !canEdit}
@@ -301,9 +302,9 @@ function TelemetryExportForm() {
                       </T>
                     )
                   ) : running?.[key] ? (
-                    gt("Running: {url}", { url: running[key] })
+                    gt`Running: ${{ url: running[key] }}`
                   ) : (
-                    gt("Running: Disabled")
+                    gt`Running: Disabled`
                   )}
                 </p>
               )}
@@ -334,7 +335,7 @@ function TelemetryExportForm() {
               <T>Discard</T>
             </Button>
             <Button type="submit" size="xs" disabled={!changed || saving || !canEdit}>
-              {saving ? gt("Saving…") : gt("Save")}
+              {saving ? gt`Saving…` : gt`Save`}
             </Button>
           </div>
         </div>

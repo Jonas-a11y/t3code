@@ -24,7 +24,7 @@ candidate for organizational review; deployment approval has not been establishe
   collector test pass. A macOS arm64 candidate was built and its package integrity checked.
 - Installed machine-policy enforcement, managed model-gateway routing, and full desktop/agent
   network behavior remain to be verified. The candidate has no Developer ID signing or
-  notarization and retains the upstream app identity.
+  notarization; it has its own app identity but keeps the upstream policy domain.
 
 Use the [managed local distribution guide](./docs/operations/managed-local-distribution.md) and
 its [review checklist](./docs/operations/managed-local-distribution.md#candidate-status-and-review-checklist)
@@ -55,7 +55,7 @@ candidate or provision its policy.
 
 T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
 
-It works with Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
 
 ## What you get
 
