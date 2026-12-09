@@ -1,6 +1,7 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import type { ObservabilitySettings } from "@t3tools/contracts";
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
 import { ManagedPolicyDocument } from "@t3tools/contracts";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
@@ -21,6 +22,7 @@ import {
 import { describe } from "vite-plus/test";
 
 import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as OtlpEndpointCheck from "./OtlpEndpointCheck.ts";
 
@@ -37,6 +39,7 @@ const checkWith = (
   status: number | null,
   overrides: Partial<ServerConfig.ServerConfig["Service"]> = {},
   httpClientLayer?: Layer.Layer<HttpClient.HttpClient>,
+  saved: Partial<ObservabilitySettings> = {},
   policy?: ManagedPolicyDocument,
 ) => {
   const requests: Array<PostedRequest> = [];
@@ -66,6 +69,7 @@ const checkWith = (
     Layer.provide(ManagedPolicy.layerTest(policy)),
     Layer.provide(httpClientLayer ?? Layer.succeed(HttpClient.HttpClient, httpClient)),
     Layer.provide(configLayer),
+    Layer.provide(ServerSettings.layerTest({ observability: saved })),
     Layer.provide(NodeServices.layer),
   );
   return { requests, layer };
@@ -86,7 +90,7 @@ describe("OtlpEndpointCheck", () => {
         organization: "Example Corp",
         limits: { otlpExport: false },
       });
-      const { requests, layer } = checkWith(200, {}, undefined, policy);
+      const { requests, layer } = checkWith(200, {}, undefined, {}, policy);
       return Effect.gen(function* () {
         for (const signal of ["traces", "metrics", "logs"] as const) {
           const error = yield* check({
@@ -128,18 +132,50 @@ describe("OtlpEndpointCheck", () => {
     }).pipe(Effect.provide(layer));
   });
 
-  it.effect("does not send export credentials when the signal has no running endpoint", () => {
-    const { requests, layer } = checkWith(200, {
-      otlpLogsUrl: undefined,
-      otlpLogsExport: { ...DEFAULT_SIGNAL_EXPORT, headers: { authorization: "Bearer t3" } },
-      otelEnvironment: OtelEnvironment.none,
-    });
+  it.effect("checks the saved endpoint when it shares the running endpoint's redacted form", () => {
+    const runningUrl = "https://collector.example.com/v1/logs?api_key=running-secret";
+    const savedUrl = "https://collector.example.com/v1/logs?api_key=saved-secret";
+    const redactedUrl = "https://collector.example.com/v1/logs?api_key=REDACTED";
+    const { requests, layer } = checkWith(
+      200,
+      {
+        otlpLogsUrl: runningUrl,
+        otlpLogsExport: { ...DEFAULT_SIGNAL_EXPORT, headers: { authorization: "Bearer t3" } },
+        otelEnvironment: OtelEnvironment.none,
+      },
+      undefined,
+      { otlpLogsUrl: savedUrl },
+    );
     return Effect.gen(function* () {
-      const result = yield* check({ signal: "logs", url: "https://new.example.com/v1/logs" });
-
-      assert.strictEqual(result._tag, "Accepted");
-      assert.lengthOf(requests, 1);
+      yield* check({ signal: "logs", url: redactedUrl });
+      assert.strictEqual(requests[0]?.url, savedUrl);
       assert.isUndefined(requests[0]?.headers.authorization);
+
+      yield* check({ signal: "logs", url: runningUrl });
+      assert.strictEqual(requests[1]?.url, runningUrl);
+      assert.strictEqual(requests[1]?.headers.authorization, "Bearer t3");
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("checks the running endpoint when the saved endpoint is the running one", () => {
+    const url = "https://collector.example.com/v1/logs?api_key=secret";
+    const { requests, layer } = checkWith(
+      200,
+      {
+        otlpLogsUrl: url,
+        otlpLogsExport: { ...DEFAULT_SIGNAL_EXPORT, headers: { authorization: "Bearer t3" } },
+        otelEnvironment: OtelEnvironment.none,
+      },
+      undefined,
+      { otlpLogsUrl: url },
+    );
+    return Effect.gen(function* () {
+      yield* check({
+        signal: "logs",
+        url: "https://collector.example.com/v1/logs?api_key=REDACTED",
+      });
+      assert.strictEqual(requests[0]?.url, url);
+      assert.strictEqual(requests[0]?.headers.authorization, "Bearer t3");
     }).pipe(Effect.provide(layer));
   });
 
@@ -170,6 +206,14 @@ describe("OtlpEndpointCheck", () => {
 
       assert.strictEqual(requests[0]?.headers["x-honeycomb-team"], "header-secret");
       assert.notInclude(JSON.stringify(recorded), "secret");
+
+      // Clients only see the redacted running URL; checking it checks the running endpoint.
+      yield* check({
+        signal: "logs",
+        url: "https://collector.example.com/v1/logs?api_key=REDACTED",
+      });
+      assert.strictEqual(requests[1]?.url, url);
+      assert.strictEqual(requests[1]?.headers["x-honeycomb-team"], "header-secret");
     }).pipe(Effect.provide(layer));
   });
 
@@ -207,29 +251,4 @@ describe("OtlpEndpointCheck", () => {
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
   );
-
-  it.effect("keeps OTEL endpoint credentials off other endpoints", () => {
-    const otelUrl = "https://otel.example.com/v1/traces";
-    const otelExport = { ...DEFAULT_SIGNAL_EXPORT, headers: { "x-api-key": "secret" } };
-    const { requests, layer } = checkWith(200, {
-      otlpTracesUrl: otelUrl,
-      otlpTracesExport: otelExport,
-      otelEnvironment: {
-        ...OtelEnvironment.none,
-        traces: OtelEnvironment.OtelSignal.Export({
-          url: otelUrl,
-          variable: "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-          protocol: otelExport.protocol,
-          headers: otelExport.headers,
-        }),
-      },
-    });
-    return Effect.gen(function* () {
-      yield* check({ signal: "traces", url: otelUrl });
-      yield* check({ signal: "traces", url: "https://elsewhere.example.com/v1/traces" });
-
-      assert.strictEqual(requests[0]?.headers["x-api-key"], "secret");
-      assert.isUndefined(requests[1]?.headers["x-api-key"]);
-    }).pipe(Effect.provide(layer));
-  });
 });
