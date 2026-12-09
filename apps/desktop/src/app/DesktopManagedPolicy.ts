@@ -1,6 +1,6 @@
 /**
- * DesktopManagedPolicy - the administrator's managed policy as the desktop app reads it, at most
- * once: every desktop check needs the same answer.
+ * DesktopManagedPolicy - the administrator's managed policy, or the fork baseline without one, as
+ * the desktop app reads it, at most once: every desktop check needs the same answer.
  *
  * @module DesktopManagedPolicy
  */
@@ -8,7 +8,8 @@ import type { ManagedPolicyDocument } from "@t3tools/contracts";
 import {
   layerWindowsRegistry,
   ManagedPolicyFileError,
-  readManagedPolicy,
+  readEffectiveManagedPolicy,
+  type readManagedPolicy,
   WindowsRegistry,
 } from "@t3tools/shared/managedPolicyFile";
 import * as Context from "effect/Context";
@@ -26,7 +27,7 @@ const isManagedPolicyFileError = Schema.is(ManagedPolicyFileError);
 export class DesktopManagedPolicy extends Context.Service<
   DesktopManagedPolicy,
   {
-    /** The policy on this machine, undefined without one; fails when it cannot be used. */
+    /** The policy on this machine, or the fork baseline without one; fails when it cannot be used. */
     readonly read: Effect.Effect<FoundPolicy, ManagedPolicyFileError>;
   }
 >()("@t3tools/desktop/app/DesktopManagedPolicy") {}
@@ -36,7 +37,7 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const { platform } = yield* DesktopEnvironment.DesktopEnvironment;
     const read = yield* Effect.cached(
-      readManagedPolicy(platform).pipe(
+      readEffectiveManagedPolicy(platform).pipe(
         Effect.provideService(FileSystem.FileSystem, yield* FileSystem.FileSystem),
         Effect.provideService(
           ChildProcessSpawner.ChildProcessSpawner,

@@ -75,6 +75,8 @@ when `T3CODE_OTEL_SDK_DISABLED` or `OTEL_SDK_DISABLED` turns OpenTelemetry expor
 An administrator can turn product events and relay tracing off in the server and desktop app with
 a [managed policy](./managed-policy.md#other-capabilities). This does not control traces sent by
 separate browser or mobile clients.
+This fork's [built-in baseline](./managed-policy.md#fork-baseline) turns both off when the machine
+has no policy.
 
 The desktop app reads `T3CODE_TELEMETRY_ENABLED` from your shell profile (for example `~/.zshrc`) on macOS and
 Linux, so export it there and restart the app. On Windows, set it as a user environment variable.
@@ -115,7 +117,8 @@ An administrator can disable server and desktop OTLP export with the
 [managed policy](./managed-policy.md#other-capabilities) limit `otlpExport: false`. It overrides
 environment variables and saved endpoints, also stops browser trace forwarding, and refuses
 endpoint checks. Logs and traces are still stored locally. This limit is separate from product
-events and relay diagnostics described above.
+events and relay diagnostics described above. The fork baseline sets this limit, so export to your
+own receiver needs an installed policy that allows it.
 
 To send traces, metrics, or logs to an OpenTelemetry receiver, open
 **Settings > Maintenance > Diagnostics**, select an environment, and enter each signal's OTLP HTTP

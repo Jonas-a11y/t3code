@@ -19,9 +19,8 @@ import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   ManagedPolicyFileError,
-  managedPolicyPath,
   layerWindowsRegistry,
-  readManagedPolicy,
+  readEffectiveManagedPolicy,
   readManagedPolicyFile,
 } from "@t3tools/shared/managedPolicyFile";
 
@@ -33,7 +32,7 @@ import * as ManagedSettings from "./managedSettings.ts";
 export class ManagedPolicy extends Context.Service<
   ManagedPolicy,
   {
-    /** Where the policy is read from, whether or not a file exists there. */
+    /** Where the policy is read from, or the fork baseline's source when the machine has none. */
     readonly path: string;
     readonly document: ManagedPolicyDocument | undefined;
     readonly settings: ManagedSettings.ManagedSettings;
@@ -189,14 +188,10 @@ const make = Effect.gen(function* () {
   const policy = yield* Option.match(devPath, {
     onSome: load,
     onNone: () =>
-      readManagedPolicy(
+      readEffectiveManagedPolicy(
         platform,
         ManagedProviders.knownDriverLabels().map(({ driver }) => driver),
-      ).pipe(
-        Effect.flatMap((found) =>
-          fromDocument(found?.source ?? managedPolicyPath(platform), found?.document),
-        ),
-      ),
+      ).pipe(Effect.flatMap((found) => fromDocument(found.source, found.document))),
   });
   const path = policy.path;
   if (policy.summary !== undefined) {

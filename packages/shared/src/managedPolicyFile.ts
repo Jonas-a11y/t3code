@@ -15,6 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { FORK_NAME } from "./forkIdentity.ts";
 import * as HostProcess from "./HostProcess.ts";
 
 export class ManagedPolicyFileError extends Schema.TaggedError<ManagedPolicyFileError>()(
@@ -601,4 +602,41 @@ export const readManagedPolicy = Effect.fn("readManagedPolicy")(function* (
     });
   }
   return platformPolicy ?? (file === undefined ? undefined : { source: filePath, document: file });
+});
+
+/** Where `readEffectiveManagedPolicy` reports the baseline as coming from. */
+export const FORK_BASELINE_POLICY_SOURCE = "built-in fork baseline";
+
+/**
+ * What this fork enforces on a machine without an administrator's policy: only this machine's
+ * desktop app and browsers connect, nothing reaches the vendor's relay, analytics, or a
+ * collector, and only Codex, Claude, OpenCode, and Pi run.
+ */
+export const FORK_BASELINE_POLICY: ManagedPolicyDocument = Schema.decodeSync(ManagedPolicyDocument)(
+  {
+    schemaVersion: 1,
+    organization: FORK_NAME,
+    limits: {
+      clients: ["desktop", "local-browser"],
+      connect: false,
+      webhookTasks: false,
+      telemetry: false,
+      otlpExport: false,
+      previewTunnel: false,
+      providers: { allowedDrivers: ["codex", "claudeAgent", "opencode", "pi"] },
+    },
+  },
+);
+
+/** The machine's policy, or the fork baseline when it has none; the two are never merged. */
+export const readEffectiveManagedPolicy = Effect.fn("readEffectiveManagedPolicy")(function* (
+  platform: NodeJS.Platform,
+  knownDrivers: ReadonlyArray<string> = [],
+) {
+  return (
+    (yield* readManagedPolicy(platform, knownDrivers)) ?? {
+      source: FORK_BASELINE_POLICY_SOURCE,
+      document: FORK_BASELINE_POLICY,
+    }
+  );
 });
